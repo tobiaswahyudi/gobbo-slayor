@@ -91,6 +91,11 @@ class Game {
       this.handleKeyPress("KeyZ");
     });
 
+    // move focus to iframe when itch game loads
+    window.addEventListener("load", () => {
+      window.focus();
+    });
+
     // Keyboard events
     window.addEventListener("keydown", (e) => {
       if (!this.keys[e.code]) {
