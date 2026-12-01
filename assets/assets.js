@@ -29,6 +29,7 @@ const ASSETS = {
     },
     MANA: "assets/ui/mana.png",
     TITLE: "assets/ui/title.png",
+    HERO: "assets/ui/menu-bg.png",
     CREDITS: "assets/ui/creds.png",
     RESTART: "assets/ui/restart.png",
     POPUP: "assets/ui/nineslice-2.png",

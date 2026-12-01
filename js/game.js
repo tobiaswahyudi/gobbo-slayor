@@ -20,7 +20,7 @@ class Game {
     this.height = GAME_HEIGHT;
 
     // Scene management
-    this.scene = "comic"; // comic|menus|level
+    this.scene = "menu"; // "menu"|"world"|"zone"|"level"|"comic"
 
     // Input handling
     this.keys = {};
@@ -32,9 +32,10 @@ class Game {
     };
 
     // Initialize modules
+    this.mainMenu = new MainMenu(this);
     this.worldMap = new WorldMap(this);
-    this.currentZone = null;
-    this.zoneMap = null;
+    this.currentZone = WORLD_MAP_LOCATIONS[1];
+    this.zoneMap = new ZoneMap(this);
     this.currentLevel = null;
     this.levelManager = null;
     this.comic = new IntroComic(this);
@@ -53,14 +54,17 @@ class Game {
     this.canvas.height = this.height;
 
     this.setupEventListeners();
+    // this.ctx.imageSmoothingEnabled = false;
     this.ctx.imageSmoothingEnabled = false;
+    this.ctx.mozImageSmoothingEnabled = false;
+    this.ctx.webkitImageSmoothingEnabled = false;
+    this.ctx.msImageSmoothingEnabled = false;
     this.ctx.textRendering = "geometricPrecision";
 
     console.log("Game initialized");
   }
 
   setupEventListeners() {
-
     // Gamepad events
     document.getElementById("dpad-up").addEventListener("click", () => {
       this.handleKeyPress("ArrowUp");
@@ -113,8 +117,11 @@ class Game {
     // Minimal mouse events (mainly for UI)
     this.canvas.addEventListener("mousemove", (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      this.mouse.x = e.clientX - rect.left;
-      this.mouse.y = e.clientY - rect.top;
+      // console.log(new Date().getTime);
+      this.mouse.x = (e.offsetX / rect.width) * this.width;
+      this.mouse.y = (e.offsetY / rect.height) * this.height;
+
+      this.handleMouseMove(this.mouse.x, this.mouse.y);
     });
 
     this.canvas.addEventListener("click", (e) => {
@@ -140,6 +147,7 @@ class Game {
   }
 
   start() {
+    console.log(this.scene);
     if (!this.isRunning) {
       this.isRunning = true;
       this.render(); // Initial render
@@ -158,18 +166,25 @@ class Game {
   }
 
   // Trigger a redraw when needed (turn-based, event-driven)
-  requestRedraw() {
+  requestRedraw(ignoreTimeout = false) {
     if (this.isRunning) {
       if (requestedRedraw) clearTimeout(requestedRedraw);
-      requestedRedraw = setTimeout(() => {
+      if (ignoreTimeout) {
         this.render();
-      }, MS_PER_FRAME);
+      } else {
+        requestedRedraw = setTimeout(() => {
+          this.render();
+        }, MS_PER_FRAME);
+      }
     }
   }
 
   // Handle key presses based on current scene
   handleKeyPress(keyCode) {
     switch (this.scene) {
+      case "menu":
+        this.mainMenu.handleInput(keyCode);
+        break;
       case "world":
         if (!this.worldMap.handleInput(keyCode)) return false;
         break;
@@ -187,9 +202,27 @@ class Game {
     this.requestRedraw();
   }
 
-  // Handle minimal mouse input (mainly for UI buttons)
   handleMouseClick(x, y) {
-    this.requestRedraw();
+    switch (this.scene) {
+      case "menu":
+        this.mainMenu.handleMouseMove(x, y);
+        this.mainMenu.handleMouseClick();
+        this.requestRedraw(true);
+        break;
+      default:
+        break;
+    }
+  }
+
+  handleMouseMove(x, y) {
+    switch (this.scene) {
+      case "menu":
+        this.mainMenu.handleMouseMove(x, y);
+        this.requestRedraw(true);
+        break;
+      default:
+        break;
+    }
   }
 
   render() {
@@ -208,6 +241,9 @@ class Game {
 
     // Render based on current scene
     switch (this.scene) {
+      case "menu":
+        this.mainMenu.render();
+        break;
       case "world":
         anotherRender = this.worldMap.render();
         break;
@@ -215,9 +251,7 @@ class Game {
         anotherRender = this.zoneMap.render();
         break;
       case "comic":
-        anotherRender = COMIC_DEBUG
-          ? COMIC_TEST(this)
-          : this.comic.render();
+        anotherRender = COMIC_DEBUG ? COMIC_TEST(this) : this.comic.render();
 
         if (!anotherRender) {
           this.scene = "world";
@@ -267,10 +301,10 @@ class Game {
         FONTS.map(([fontName, weights]) =>
           Promise.all(
             weights.map((weight) =>
-              document.fonts.load(`${weight} 12px ${fontName}`)
-            )
-          )
-        )
+              document.fonts.load(`${weight} 12px ${fontName}`),
+            ),
+          ),
+        ),
       );
       console.log("All fonts preloaded");
     } catch (error) {
@@ -297,7 +331,7 @@ class Game {
         x,
         y,
         width,
-        height
+        height,
       );
     } else if (width && height) {
       this.ctx.drawImage(img, x, y, width, height);
